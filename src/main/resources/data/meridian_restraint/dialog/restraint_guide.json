@@ -1,0 +1,124 @@
+{
+  "type": "minecraft:notice",
+  "title": {
+    "translate": "guide.meridian_restraint.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "translate": "guide.meridian_restraint.how_to"
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_restraint:chain_handcuffs",
+        "components": {
+          "minecraft:item_model": "meridian_restraint:guide/chain_handcuffs"
+        }
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_restraint.chain_handcuffs",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_restraint.chain_handcuffs.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_restraint:chain_shackles",
+        "components": {
+          "minecraft:item_model": "meridian_restraint:guide/chain_shackles"
+        }
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_restraint.chain_shackles",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_restraint.chain_shackles.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_restraint:reinforced_handcuffs",
+        "components": {
+          "minecraft:item_model": "meridian_restraint:guide/reinforced_handcuffs"
+        }
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_restraint.reinforced_handcuffs",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_restraint.reinforced_handcuffs.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_restraint:reinforced_shackles",
+        "components": {
+          "minecraft:item_model": "meridian_restraint:guide/reinforced_shackles"
+        }
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_restraint.reinforced_shackles",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_restraint.reinforced_shackles.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_restraint:tether_post",
+        "components": {
+          "minecraft:item_model": "meridian_restraint:guide/tether_post"
+        }
+      },
+      "description": {
+        "contents": {
+          "translate": "block.meridian_restraint.tether_post",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "block.meridian_restraint.tether_post.description"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

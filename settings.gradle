@@ -1,0 +1,29 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+// 相邻仓库位置、产物路径与第三方版本都由 Framework 的工作区脚本提供（kizunaWorkspace、libs）。
+apply from: new File(rootDir.parentFile, 'Kizuna-Meridian-Mod-Framework/scripts/workspace.gradle')
+
+rootProject.name = 'kizuna-meridian-restraint'
+
+// 读身体能力（组织爆发功率）走框架的核心规则。local.meridian 是框架的本地替换键。
+kizunaWorkspace.includeSource('framework', [server: 'local.meridian:server', client: 'local.meridian:client'])
+// 读已提交身体、提交挣扎做功都经伤害附属找到的健康宿主。
+kizunaWorkspace.includeSource('vanilla-damage', [
+        fabric: 'dev.kizuna.meridian.vanilla:fabric',
+        server: 'dev.kizuna.meridian.vanilla:server'
+])
+// 戴铐时拦手上、腿上的功法式，用功法库的起式检查。
+kizunaWorkspace.includeSource('technique', [
+        fabric: 'dev.kizuna.meridian.technique:fabric',
+        server: 'dev.kizuna.meridian.technique:server',
+        shared: 'dev.kizuna.meridian.technique:shared'
+])
+// 被铐、被拴、挣扎的动作经 PA Mobs 播在生物身上；玩家上铐的动作经 PA 的服务端播放。
+kizunaWorkspace.includeSource('players-animation', ['': 'dev.kizuna:kizuna-players-animation'])
+kizunaWorkspace.includeSource('players-animation-mobs', ['': 'dev.kizuna:kizuna-players-animation-mobs-addon'])

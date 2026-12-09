@@ -1,0 +1,20 @@
+{
+  "itemGroup.meridian_restraint.restraint": "拘押",
+  "item.meridian_restraint.chain_handcuffs": "锁链手铐",
+  "item.meridian_restraint.chain_handcuffs.description": "铁箍套腕，中间以短链相连。锁住后兵刃难握，手中招式也使不出，唯臂力过人者能挣断。",
+  "item.meridian_restraint.chain_shackles": "锁链脚铐",
+  "item.meridian_restraint.chain_shackles.description": "粗铁环扣住双踝，当中缀着铁链。戴上便迈不开步、纵不起身，腿法轻功俱废，除非腿劲够大才能扯断。",
+  "item.meridian_restraint.reinforced_handcuffs": "重铁手铐",
+  "item.meridian_restraint.reinforced_handcuffs.description": "铁箍加厚、链环加粗，比寻常手铐沉重结实许多。锁住后寻常武人挣不开，唯有臂力绝伦者才有望挣断。",
+  "item.meridian_restraint.reinforced_shackles": "重铁脚铐",
+  "item.meridian_restraint.reinforced_shackles.description": "环身厚实，铁链粗重，分量远胜寻常脚铐。扣上后等闲之辈难挣开，需有惊人腿力方有望扯断。",
+  "block.meridian_restraint.tether_post": "拴人木桩",
+  "block.meridian_restraint.tether_post.description": "钉入地中的粗木桩，常用来系住戴铐之人。牵着锁链拴上后，犯人只能在桩旁数步内挪动，栅栏或墙亦可系缚。",
+  "guide.meridian_restraint.title": "镣铐",
+  "guide.meridian_restraint.how_to": "对方清醒时铐不上，须先打伤、打得站不稳，或蹲着从背后靠近。持锁链对其按一下即可牵住，再对木桩、栅栏或墙按一下拴牢。蹲下空手对其按一下，先解锁链再取下铐。",
+  "message.meridian_restraint.refused.resisting": "对方正在反抗，无法上铐；请先将其打伤、打得站不稳，或从背后悄悄靠近。",
+  "message.meridian_restraint.refused.no_limbs": "这东西没有能铐的手脚，上不了铐。",
+  "message.meridian_restraint.refused.already_cuffed": "此处已经铐着了。",
+  "technique.meridian_restraint.hands_cuffed": "双手正被铐住，施展不出招式。",
+  "technique.meridian_restraint.legs_shackled": "脚下戴着镣铐，腿法与轻功皆无法动用。"
+}

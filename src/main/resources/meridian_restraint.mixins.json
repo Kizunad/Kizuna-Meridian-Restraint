@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.kizuna.meridian.restraint.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "MobAttackMixin",
+    "LivingEntityRestraintMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

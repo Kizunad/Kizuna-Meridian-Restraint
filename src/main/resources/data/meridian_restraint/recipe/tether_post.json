@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "C",
+    "L",
+    "L"
+  ],
+  "key": {
+    "C": "minecraft:iron_chain",
+    "L": "#minecraft:logs"
+  },
+  "result": {
+    "id": "meridian_restraint:tether_post",
+    "count": 1
+  }
+}

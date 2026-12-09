@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "meridian_restraint",
+  "version": "${version}",
+  "name": "经脉 - 囚禁",
+  "contact": {
+    "homepage": "https://github.com/Kizunad/Kizuna-Meridian-Restraint",
+    "sources": "https://github.com/Kizunad/Kizuna-Meridian-Restraint",
+    "issues": "https://github.com/Kizunad/Kizuna-Meridian-Restraint/issues"
+  },
+  "description": "Handcuffs and shackles forged from chains, and a tether post to chain prisoners to. Strong arms and legs can burst them.\n用锁链打的手铐、脚铐，和拴人的拴桩；臂力、腿力够大就能挣断。",
+  "icon": "assets/meridian_restraint/icon.png",
+  "authors": [
+    "Kizunad"
+  ],
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "environment": "*",
+  "depends": {
+    "java": ">=25",
+    "minecraft": "26.2",
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*",
+    "meridian_vanilla_damage": "*",
+    "meridian_technique": "*",
+    "meridian_human_host": "*",
+    "kizuna_players_animation": "*",
+    "kizuna_players_animation_mobs": "*"
+  },
+  "mixins": [
+    "meridian_restraint.mixins.json"
+  ],
+  "entrypoints": {
+    "main": [
+      "dev.kizuna.meridian.restraint.RestraintMod"
+    ],
+    "client": [
+      "dev.kizuna.meridian.restraint.client.RestraintClient"
+    ]
+  }
+}

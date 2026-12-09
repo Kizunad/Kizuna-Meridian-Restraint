@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/stripped_spruce_log",
+    "post": "minecraft:block/stripped_spruce_log",
+    "top": "minecraft:block/stripped_spruce_log_top",
+    "ring": "minecraft:block/iron_block"
+  },
+  "elements": [
+    {
+      "from": [5, 0, 5],
+      "to": [11, 16, 11],
+      "faces": {
+        "north": {"uv": [5, 0, 11, 16], "texture": "#post"},
+        "south": {"uv": [5, 0, 11, 16], "texture": "#post"},
+        "east": {"uv": [5, 0, 11, 16], "texture": "#post"},
+        "west": {"uv": [5, 0, 11, 16], "texture": "#post"},
+        "up": {"uv": [5, 5, 11, 11], "texture": "#top"},
+        "down": {"uv": [5, 5, 11, 11], "texture": "#top", "cullface": "down"}
+      }
+    },
+    {
+      "from": [4.5, 11, 4.5],
+      "to": [11.5, 13, 11.5],
+      "faces": {
+        "north": {"uv": [4, 3, 11, 5], "texture": "#ring"},
+        "south": {"uv": [4, 3, 11, 5], "texture": "#ring"},
+        "east": {"uv": [4, 3, 11, 5], "texture": "#ring"},
+        "west": {"uv": [4, 3, 11, 5], "texture": "#ring"},
+        "up": {"uv": [4, 4, 11, 11], "texture": "#ring"},
+        "down": {"uv": [4, 4, 11, 11], "texture": "#ring"}
+      }
+    }
+  ]
+}

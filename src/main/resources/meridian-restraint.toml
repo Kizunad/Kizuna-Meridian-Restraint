@@ -1,0 +1,43 @@
+# 囚禁附属的数值。拼错的键、类型不对、越界的值一律拒绝启动，不悄悄落回初值。
+
+[cuffing]
+# 对方清醒、能动的时候铐不上。满足下面任一条才铐得上（已经戴着一副铐的，另一副随时能上）：
+# 1. 打到这个程度，两样占一样就算：最伤的那个部位剩下的生命不高于它上限的这个比例；
+#    或者原版血量不高于上限的这个比例。
+weakened_part_ratio = 0.35
+weakened_health_ratio = 0.4
+# 2. 晕住：功法打出的僵直还没过。这一条不用配。
+# 3. 从背后偷袭：蹲着，站在它正前方这个总角度以外，而且它没把你当目标。
+front_view_degrees = 120.0
+
+[struggle]
+# 挣不开时也会试，只是隔得久一些；每次都按下面的时长全力做一次功，只耗体力。
+interval_ticks = 20
+hopeless_interval_ticks = 100
+effort_seconds = 0.25
+# 爆发力超出上限 x 倍（比值 1 + x）时，每次挣扎磨掉铐的 wear_per_excess × x；磨满 1 就挣开。
+wear_per_excess = 0.5
+# 比值达到这个数，当场崩断。
+snap_ratio = 1.5
+# 每只每个游戏日最多挣扎做功这么多秒（按 effort_seconds 累计，只算真正出了力的）。挣扎算练爆发，
+# 不设上限的话，把自家生物铐起来就能一直刷；用完了它当天就不挣了，第二天再挣。
+daily_effort_seconds = 60.0
+
+[shackles]
+# 戴脚铐时移速乘这个数；跳跃直接归零。
+speed_multiplier = 0.3
+
+[tether]
+# 拴在栅栏、墙、拴桩上的活动半径（格）。
+radius = 5
+# 牵着走时离人最远多少格。
+lead_radius = 3
+
+# 档位：手铐看双臂肌肉的爆发功率合计，脚铐看双腿。单位瓦。
+[tiers.chain]
+arm_watts = 1500.0
+leg_watts = 3500.0
+
+[tiers.reinforced]
+arm_watts = 2600.0
+leg_watts = 6000.0

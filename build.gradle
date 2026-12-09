@@ -1,0 +1,125 @@
+plugins {
+    id 'java-library'
+    alias(libs.plugins.fabric.loom)
+}
+
+group = 'dev.kizuna.meridian.restraint'
+version = '0.1.0'
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(libs.versions.java.get())
+    withSourcesJar()
+}
+
+dependencies {
+    // 26.x 不混淆：直接用官方名编译。相邻仓都是必装模组，运行时由完整装配装入，这里只编译时读。
+    minecraft libs.minecraft
+    implementation libs.fabric.loader
+    implementation libs.fabric.api
+    compileOnly libs.protobuf.java
+    compileOnly('local.meridian:server') { transitive = false }
+    compileOnly('dev.kizuna.meridian.vanilla:fabric') { transitive = false }
+    compileOnly('dev.kizuna.meridian.vanilla:server') { transitive = false }
+    compileOnly('dev.kizuna.meridian.technique:fabric') { transitive = false }
+    compileOnly('dev.kizuna.meridian.technique:server') { transitive = false }
+    compileOnly('dev.kizuna.meridian.technique:shared') { transitive = false }
+    compileOnly('dev.kizuna:kizuna-players-animation') { transitive = false }
+    compileOnly('dev.kizuna:kizuna-players-animation-mobs-addon') { transitive = false }
+    // 配置写在 TOML，安装 JAR 自带解析库；版本目录条目是 Provider，嵌套声明单独写。
+    implementation libs.tomlj
+    include libs.tomlj
+    implementation libs.antlr.runtime
+    include libs.antlr.runtime
+    testImplementation libs.junit4
+    testImplementation libs.protobuf.java
+    testImplementation('local.meridian:server') { transitive = false }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = libs.versions.java.get().toInteger()
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand([version: project.version]) { escapeBackslash = true }
+    }
+}
+
+jar { from 'LICENSE', 'NOTICE' }
+
+apply from: new File(kizunaWorkspace.directory('framework'), 'scripts/full-assembly.gradle')
+
+sourceSets {
+    main.java.srcDir 'src/client/java'
+    [gametest, clienttest].each {
+        it.compileClasspath += main.compileClasspath + main.output
+        it.runtimeClasspath += main.runtimeClasspath + main.output
+    }
+}
+
+dependencies {
+    // GameTest 摆真的类人身体、读已提交身体，再用假玩家去铐。
+    gametestImplementation libs.protobuf.java
+    gametestImplementation('local.meridian:server') { transitive = false }
+    gametestImplementation('dev.kizuna.meridian.vanilla:fabric') { transitive = false }
+    gametestImplementation('dev.kizuna.meridian.vanilla:server') { transitive = false }
+    gametestImplementation('dev.kizuna.meridian.technique:fabric') { transitive = false }
+    gametestImplementation('dev.kizuna.meridian.technique:server') { transitive = false }
+    gametestImplementation('dev.kizuna.meridian.technique:shared') { transitive = false }
+}
+
+loom {
+    mods {
+        meridian_restraint { sourceSet sourceSets.main }
+        meridian_restraint_gametest { sourceSet sourceSets.gametest }
+        meridian_restraint_clienttest { sourceSet sourceSets.clienttest }
+    }
+    runs {
+        gametest {
+            server()
+            source sourceSets.gametest
+            runDir providers.gradleProperty('gametestRunDir').getOrElse('build/gametest')
+            vmArg '-Dfabric-api.gametest'
+            vmArg '-Dfabric-api.gametest.report-file=build/gametest-results.xml'
+            if (providers.gradleProperty('gametestFilter').isPresent()) {
+                vmArg "-Dfabric-api.gametest.filter=${providers.gradleProperty('gametestFilter').get()}"
+            }
+            // 性能实测：-PrestraintPerf=1 时只跑测时用例，打印每 tick 耗时。
+            if (providers.gradleProperty('restraintPerf').isPresent()) {
+                vmArg "-Dmeridian.restraint.perf=${providers.gradleProperty('restraintPerf').get()}"
+            }
+        }
+        clientGametest {
+            // 真客户端：铐上、拴上、挣开，连拍出图做 GIF。
+            client()
+            source sourceSets.clienttest
+            runDir providers.gradleProperty('clienttestRunDir').getOrElse('build/clienttest')
+            vmArg '-Dfabric.client.gametest'
+            vmArg '-Dfabric.client.gametest.modid=meridian_restraint_clienttest'
+            programArgs '--width', '1280', '--height', '720'
+        }
+    }
+}
+
+tasks.named('runGametest') {
+    doFirst {
+        // 每局新建世界，旧目录里的实体和配置不带进来。
+        def directory = file(providers.gradleProperty('gametestRunDir').getOrElse('build/gametest'))
+        new File(directory, 'world').deleteDir()
+    }
+}
+
+tasks.named('runClientGametest') {
+    doFirst {
+        def directory = file(providers.gradleProperty('clienttestRunDir').getOrElse('build/clienttest'))
+        directory.mkdirs()
+        new File(directory, 'options.txt').text = 'onboardAccessibility:false\nlang:zh_cn\n'
+    }
+}

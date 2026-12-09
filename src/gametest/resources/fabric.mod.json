@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "meridian_restraint_gametest",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "dev.kizuna.meridian.restraint.CuffingGameTest",
+      "dev.kizuna.meridian.restraint.StruggleGameTest",
+      "dev.kizuna.meridian.restraint.TetherGameTest",
+      "dev.kizuna.meridian.restraint.RestraintAnimationGameTest",
+      "dev.kizuna.meridian.restraint.RestraintPerfGameTest"
+    ]
+  },
+  "depends": {
+    "meridian_restraint": "*"
+  }
+}

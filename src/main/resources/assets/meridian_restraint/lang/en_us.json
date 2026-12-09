@@ -1,0 +1,20 @@
+{
+  "itemGroup.meridian_restraint.restraint": "Custody",
+  "item.meridian_restraint.chain_handcuffs": "Chain Handcuffs",
+  "item.meridian_restraint.chain_handcuffs.description": "Iron bands around the wrists, joined by a short chain. A bound captive can't grip a weapon or use hand forms; only great arm strength can snap it.",
+  "item.meridian_restraint.chain_shackles": "Chain Shackles",
+  "item.meridian_restraint.chain_shackles.description": "Heavy rings clamp both ankles with a chain slung between. The wearer can't stride or leap, and leg forms and lightness skills are lost unless the legs are strong enough to tear it.",
+  "item.meridian_restraint.reinforced_handcuffs": "Heavy Iron Handcuffs",
+  "item.meridian_restraint.reinforced_handcuffs.description": "Thicker bands and heavier links make these far sturdier than common cuffs. An ordinary fighter can't break free; only peerless arm strength stands a chance.",
+  "item.meridian_restraint.reinforced_shackles": "Heavy Iron Shackles",
+  "item.meridian_restraint.reinforced_shackles.description": "Solid rings on a weighty chain, much heavier than common shackles. Most can't pull free once they're locked; it takes astonishing leg strength to tear them.",
+  "block.meridian_restraint.tether_post": "Tether Post",
+  "block.meridian_restraint.tether_post.description": "A stout post driven into the ground for securing the cuffed. Tie a led chain to it and the captive can only shuffle a few steps around it. Fences and walls work too.",
+  "guide.meridian_restraint.title": "Fetters",
+  "guide.meridian_restraint.how_to": "You can't cuff someone who is alert: wound them, knock them off balance, or creep up from behind while sneaking. Use a chain on them to lead them, then use it on a post, fence or wall to tie them. Sneak and use an empty hand on them to unchain first, then remove the cuffs.",
+  "message.meridian_restraint.refused.resisting": "They're resisting. Wound them, knock them off balance, or sneak up from behind.",
+  "message.meridian_restraint.refused.no_limbs": "This has no hands or feet to cuff.",
+  "message.meridian_restraint.refused.already_cuffed": "Already cuffed here.",
+  "technique.meridian_restraint.hands_cuffed": "Your hands are cuffed; no form can be used.",
+  "technique.meridian_restraint.legs_shackled": "Your feet are shackled; leg forms and lightness skills can't be used."
+}

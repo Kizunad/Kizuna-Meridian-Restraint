@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ICI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "meridian_restraint:chain_handcuffs"
+  },
+  "result": {
+    "id": "meridian_restraint:reinforced_handcuffs",
+    "count": 1
+  }
+}
