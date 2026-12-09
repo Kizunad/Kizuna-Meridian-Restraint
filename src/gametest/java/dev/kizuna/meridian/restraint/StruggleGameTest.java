@@ -42,25 +42,46 @@ public final class StruggleGameTest {
     }
 
     @GameTest
-    public void dailyEffortCapStopsStruggling(GameTestHelper test) {
-        // 今天的挣扎做功用满了就不挣（不出力、不磨铐、不练）；记在昨天的不算今天的。
-        var prisoner = RestraintFixtures.prisoner(test, PRISONER, "wandering_qi");
+    public void dailyTrainingCapKeepsStruggling(GameTestHelper test) {
+        // 用户 12-10 定：挣扎算训练，每天记成训练的有上限。没到上限：挣一次肌肉记上训练负荷；
+        // 今天到了上限：照样挣、照样加疲劳，但训练负荷不涨；记在昨天的不算今天的。
+        var prisoner = RestraintFixtures.prisoner(test, PRISONER, "mortal");
         Restraints.cuff(prisoner, CuffKind.HANDS, RestraintMod.config().tier(CuffTier.CHAIN));
-        Function<String, CuffTier> tiers = RestraintFixtures.tiersAt(prisoner, STRONG_SHARE);
-        double cap = RestraintMod.config().struggle().dailyEffortSeconds();
-        Struggles.recordSpent(prisoner, 0 /* daysAgo */, cap);
-        var spent = Struggles.struggle(prisoner, tiers);
-        test.assertValueEqual(spent, Struggles.Outcome.SPENT, "用满当天上限还在挣");
-        test.assertTrue(Restraints.state(prisoner).hands().orElseThrow().wear() == 0, "用满上限还磨了铐");
-        Struggles.recordSpent(prisoner, 1 /* daysAgo */, cap);
-        var fresh = Struggles.struggle(prisoner, tiers);
-        test.assertTrue(fresh != Struggles.Outcome.SPENT, "昨天用满的算到了今天：" + fresh);
-        if (fresh != Struggles.Outcome.EXHAUSTED) {
-            double effort = RestraintMod.config().struggle().effortSeconds();
-            test.assertTrue(Math.abs(Struggles.spentToday(prisoner) - effort) < WATT_EPSILON,
-                    "出力一次没记进今天：" + Struggles.spentToday(prisoner));
+        Function<String, CuffTier> tiers = RestraintFixtures.tiersAt(prisoner, WEAK_SHARE);
+        var struggle = RestraintMod.config().struggle();
+        double cap = struggle.dailyTrainingSeconds();
+
+        BodySnapshot before = committed(prisoner);
+        test.assertValueEqual(Struggles.struggle(prisoner, tiers), Struggles.Outcome.HELD, "第一次挣扎没出力");
+        BodySnapshot trained = committed(prisoner);
+        test.assertTrue(fatigue(trained, ARM_TISSUE) > fatigue(before, ARM_TISSUE), "第一次挣扎没出力");
+        if (Struggles.trainedToday(prisoner) == 0) {
+            // 身体宿主不收附属的训练活动（主线 Humanoid 只放能力和进度）：照常挣，不记训练、不占当天额度。
+            test.assertTrue(pending(trained, ARM_TISSUE) <= pending(before, ARM_TISSUE), "宿主不收训练却记了训练负荷");
+            System.out.println("RESTRAINT_TEST_OK daily_training_cap_keeps_struggling (host refuses training)");
+            test.succeed();
+            return;
         }
-        System.out.println("RESTRAINT_TEST_OK daily_effort_cap_stops_struggling");
+        test.assertTrue(pending(trained, ARM_TISSUE) > pending(before, ARM_TISSUE), "没到上限，挣扎没记训练负荷");
+        test.assertTrue(Math.abs(Struggles.trainedToday(prisoner) - struggle.effortSeconds()) < WATT_EPSILON,
+                "记成训练的秒数不对：" + Struggles.trainedToday(prisoner));
+
+        Struggles.recordTrained(prisoner, 0 /* daysAgo */, cap);
+        test.assertValueEqual(Struggles.struggle(prisoner, tiers), Struggles.Outcome.HELD, "到了上限就不挣了");
+        BodySnapshot capped = committed(prisoner);
+        test.assertTrue(fatigue(capped, ARM_TISSUE) > fatigue(trained, ARM_TISSUE), "到了上限挣扎没出力");
+        test.assertTrue(pending(capped, ARM_TISSUE) <= pending(trained, ARM_TISSUE), "到了上限还在记训练负荷");
+        test.assertTrue(Math.abs(Struggles.trainedToday(prisoner) - cap) < WATT_EPSILON, "到了上限还在记秒数");
+
+        Struggles.recordTrained(prisoner, 1 /* daysAgo */, cap);
+        var fresh = Struggles.struggle(prisoner, tiers);
+        if (fresh == Struggles.Outcome.HELD) {
+            test.assertTrue(pending(committed(prisoner), ARM_TISSUE) > pending(capped, ARM_TISSUE),
+                    "昨天用满的算到了今天");
+        } else {
+            test.assertValueEqual(fresh, Struggles.Outcome.EXHAUSTED, "第二天挣扎结果不对");
+        }
+        System.out.println("RESTRAINT_TEST_OK daily_training_cap_keeps_struggling");
         test.succeed();
     }
 
@@ -167,6 +188,11 @@ public final class StruggleGameTest {
     private static double fatigue(BodySnapshot body, String tissue) {
         return body.getTissueStatesList().stream().filter(state -> state.getId().equals(tissue))
                 .findFirst().orElseThrow().getFatigue();
+    }
+
+    private static double pending(BodySnapshot body, String tissue) {
+        return body.getTissueStatesList().stream().filter(state -> state.getId().equals(tissue))
+                .findFirst().orElseThrow().getPendingTrainingLoad();
     }
 
     private static double hp(BodySnapshot body, String tissue) {

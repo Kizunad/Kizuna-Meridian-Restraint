@@ -14,8 +14,8 @@ public class RestraintConfigTest {
         assertEquals(20, config.struggle().intervalTicks());
         assertEquals(1500.0, config.tier(CuffTier.CHAIN).limitWatts(CuffKind.HANDS), EPSILON);
         assertEquals(6000.0, config.tier(CuffTier.REINFORCED).limitWatts(CuffKind.LEGS), EPSILON);
-        assertEquals(0.35, config.cuffing().weakenedPartRatio(), EPSILON);
-        assertEquals(60.0, config.struggle().dailyEffortSeconds(), EPSILON);
+        assertEquals(0.4, config.cuffing().weakenedHealthRatio(), EPSILON);
+        assertEquals(60.0, config.struggle().dailyTrainingSeconds(), EPSILON);
     }
 
     @Test
@@ -32,9 +32,12 @@ public class RestraintConfigTest {
         assertThrows(IllegalArgumentException.class, () -> RestraintConfig.parse(fastSpeed));
         String fractionalTicks = bundledText().replace("interval_ticks = 20", "interval_ticks = 20.5");
         assertThrows(IllegalArgumentException.class, () -> RestraintConfig.parse(fractionalTicks));
-        String partAboveOne = bundledText().replace("weakened_part_ratio = 0.35", "weakened_part_ratio = 1.2");
-        assertThrows(IllegalArgumentException.class, () -> RestraintConfig.parse(partAboveOne));
-        String negativeDaily = bundledText().replace("daily_effort_seconds = 60.0", "daily_effort_seconds = -1.0");
+        String healthAboveOne = bundledText().replace("weakened_health_ratio = 0.4", "weakened_health_ratio = 1.2");
+        assertThrows(IllegalArgumentException.class, () -> RestraintConfig.parse(healthAboveOne));
+        String oldPartKey = bundledText().replace("weakened_health_ratio = 0.4",
+                "weakened_health_ratio = 0.4\nweakened_part_ratio = 0.35");
+        assertThrows(IllegalArgumentException.class, () -> RestraintConfig.parse(oldPartKey));
+        String negativeDaily = bundledText().replace("daily_training_seconds = 60.0", "daily_training_seconds = -1.0");
         assertThrows(IllegalArgumentException.class, () -> RestraintConfig.parse(negativeDaily));
     }
 

@@ -8,7 +8,6 @@ import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.StatusBenefit
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueDefinition;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueEffect;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.WeaponStrike;
-import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -55,23 +54,18 @@ public final class CuffingGameTest {
     }
 
     @GameTest
-    public void crippledArmCuffsBeforeHealthLine(GameTestHelper test) {
-        // 连打要害常在血条六成时就打死；打残一条胳膊、血条还高，也算打伤了。
+    public void crippledArmAloneStillResists(GameTestHelper test) {
+        // 用户 12-10 定：打伤只看血条。打残一条胳膊、血条还在门槛以上，照样反抗、铐不上。
         Mob prisoner = RestraintFixtures.prisoner(test, PRISONER, "wandering_qi");
         var player = RestraintFixtures.applier(test, FRONT);
-        test.assertTrue(CuffingRules.judge(player, prisoner, CuffKind.HANDS) == CuffingRules.Verdict.RESISTING,
-                "没受伤就能铐");
         prisoner = RestraintFixtures.crippleArm(test, prisoner);
         var cuffing = RestraintMod.config().cuffing();
         test.assertTrue(prisoner.isAlive()
                         && prisoner.getHealth() > prisoner.getMaxHealth() * cuffing.weakenedHealthRatio(),
-                "打残一条胳膊血条就到线下了，验不出部位门槛：" + prisoner.getHealth());
-        double worst = CuffingRules.worstPartRatio(
-                VanillaDamageFabric.inspectBody(prisoner).orElseThrow());
-        test.assertTrue(worst <= cuffing.weakenedPartRatio(), "最伤部位没到门槛：" + worst);
-        test.assertTrue(CuffingRules.judge(player, prisoner, CuffKind.HANDS) == CuffingRules.Verdict.ALLOWED,
-                "打残一条胳膊仍铐不上");
-        System.out.println("RESTRAINT_TEST_OK crippled_arm_cuffs_before_health_line");
+                "打残一条胳膊血条就到线下了，验不出只看血条：" + prisoner.getHealth());
+        test.assertTrue(CuffingRules.judge(player, prisoner, CuffKind.HANDS) == CuffingRules.Verdict.RESISTING,
+                "血条没到线，打残一条胳膊就铐上了");
+        System.out.println("RESTRAINT_TEST_OK crippled_arm_alone_still_resists");
         test.succeed();
     }
 

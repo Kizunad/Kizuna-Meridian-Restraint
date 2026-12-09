@@ -1,7 +1,11 @@
 package dev.kizuna.meridian.restraint;
 
+import dev.kizuna.meridian.protocol.ActivityHostProtobuf;
 import dev.kizuna.meridian.protocol.HealthHostProtobuf;
 import dev.kizuna.meridian.protocol.MeridianProtocol;
+import dev.kizuna.meridian.protocol.pb.ActivityHostMessages.ActivityHostRequest;
+import dev.kizuna.meridian.protocol.pb.ActivityMessages.ActivityEffort;
+import dev.kizuna.meridian.protocol.pb.ActivityMessages.BodyActivity;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
 import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostRequest;
 import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostResponse;
@@ -10,6 +14,7 @@ import dev.kizuna.meridian.protocol.pb.MeridianMessages.ExertTissue;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.ExertTissues;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.RequestEnvelope;
+import dev.kizuna.meridian.server.BodyActivityHost;
 import dev.kizuna.meridian.server.BodyHealthHost;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
 import net.fabricmc.loader.api.FabricLoader;
@@ -42,12 +47,17 @@ import java.util.function.Function;
  *     付不起（累到疲劳满）这次就落空；</li>
  *     <li>拿不算疲劳的爆发和铐的上限比：低于上限挣不开；超出越多磨得越快；比值到 snap_ratio 当场崩断。</li>
  * </ol>
- * 挣扎做功走可信做功入口，算训练。每只每个游戏日真正出力的秒数有上限（daily_effort_seconds），
- * 用完当天不再挣，免得铐着自家生物刷爆发成长。这笔账只记在内存里，服务器重启清零。
+ * 挣扎算训练（用户 12-10 定）：身体有可信活动宿主的（类人、玩家），做功走活动入口并标成训练负荷，
+ * 练的是肌肉耐力（Framework 的训练成长只抬耐力，不抬爆发）。每只每个游戏日记成训练的秒数有上限
+ * （daily_training_seconds），超了照样挣、照样磨铐，只是不再记训练，免得铐着自家生物刷成长。
+ * 没有活动宿主的身体（骷髅、傀儡等）走健康宿主的做功入口，只耗体力、不练。这笔账只记在内存里，服务器重启清零。
  */
 public final class Struggles {
     private static final Logger LOGGER = LoggerFactory.getLogger("meridian_restraint");
     private static final String HEALTH_HOST_ENTRYPOINT = "meridian_health_host";
+    private static final String ACTIVITY_HOST_ENTRYPOINT = "meridian_activity_host";
+    /** 向活动宿主报的附属来源。 */
+    static final String ACTIVITY_SOURCE = "meridian_restraint:struggle";
     /** 提交的功率留一点余量，免得和 Framework 在整个时段取最低值的校验撞线。 */
     private static final double EFFORT_SHARE = 0.95;
     /** 磨损逐次相加的浮点误差：差这么一点算磨满。 */
@@ -63,8 +73,9 @@ public final class Struggles {
     private static final double TORSO_HEIGHT = 0.5;
     private static final double FEET_HEIGHT = 0.1;
     private static List<BodyHealthHost> hosts;
+    private static List<BodyActivityHost> activityHosts;
     private static final Map<UUID, Memory> MEMORY = new HashMap<>();
-    private static final Map<UUID, Spent> SPENT = new HashMap<>();
+    private static final Map<UUID, Trained> TRAINED = new HashMap<>();
     private static final long TICKS_PER_DAY = 24_000;
     private static final RestraintMetrics METRICS = new RestraintMetrics();
 
@@ -75,20 +86,28 @@ public final class Struggles {
         }
     }
 
-    /** 某只生物某个游戏日已经真正出力挣扎了多少秒。 */
-    private record Spent(long day, double seconds) {
+    /** 某只生物某个游戏日已经有多少秒挣扎记成了训练。 */
+    private record Trained(long day, double seconds) {
         double on(long today) {
             return day == today ? seconds : 0;
         }
     }
 
-    /** 一次挣扎的结果，GameTest 和性能实测读。SPENT：今天挣扎做功已到上限，不挣。 */
-    public enum Outcome { SKIPPED, NO_BODY, SPENT, EXHAUSTED, CONFLICT, HELD, WORN, BROKE }
+    /** 一次挣扎的结果，GameTest 和性能实测读。 */
+    public enum Outcome { SKIPPED, NO_BODY, EXHAUSTED, CONFLICT, HELD, WORN, BROKE }
 
-    /** 宿主对一次做功的答复：成功给新身体，失败给失败码。 */
-    private record Exertion(Optional<BodySnapshot> body, FailureCode failure) {
+    /** 宿主对一次做功的答复：成功给新身体和这次记没记成训练，失败给失败码；UNBOUND：这类宿主都不管这个身体。 */
+    private record Exertion(Optional<BodySnapshot> body, FailureCode failure, boolean trained, boolean unbound) {
         static Exertion refused(FailureCode failure) {
-            return new Exertion(Optional.empty(), failure);
+            return new Exertion(Optional.empty(), failure, false /* trained */, false /* unbound */);
+        }
+
+        static Exertion done(BodySnapshot body, boolean trained) {
+            return new Exertion(Optional.of(body), FailureCode.FAILURE_CODE_UNSPECIFIED, trained, false /* unbound */);
+        }
+
+        static Exertion unboundHere() {
+            return new Exertion(Optional.empty(), FailureCode.MODULE_UNAVAILABLE, false /* trained */, true /* unbound */);
         }
     }
 
@@ -101,28 +120,29 @@ public final class Struggles {
         if (hosts.isEmpty()) {
             throw new IllegalStateException("囚禁附属缺少必需的身体宿主");
         }
+        activityHosts = FabricLoader.getInstance().getEntrypoints(ACTIVITY_HOST_ENTRYPOINT, BodyActivityHost.class);
     }
 
     static void clear() {
         MEMORY.clear();
-        SPENT.clear();
+        TRAINED.clear();
         METRICS.reset();
     }
 
     static void forget(UUID mob) {
         MEMORY.remove(mob);
-        SPENT.remove(mob);
+        TRAINED.remove(mob);
     }
 
-    /** 这只生物今天已经真正出力挣扎了多少秒。 */
-    public static double spentToday(Mob mob) {
-        Spent spent = SPENT.get(mob.getUUID());
-        return spent == null ? 0 : spent.on(today(mob));
+    /** 这只生物今天已经有多少秒挣扎记成了训练。 */
+    public static double trainedToday(Mob mob) {
+        Trained trained = TRAINED.get(mob.getUUID());
+        return trained == null ? 0 : trained.on(today(mob));
     }
 
-    /** GameTest 用：直接记这只生物在「今天往前 daysAgo 天」挣扎了多少秒。 */
-    static void recordSpent(Mob mob, long daysAgo, double seconds) {
-        SPENT.put(mob.getUUID(), new Spent(today(mob) - daysAgo, seconds));
+    /** GameTest 用：直接记这只生物在「今天往前 daysAgo 天」有多少秒挣扎记成了训练。 */
+    static void recordTrained(Mob mob, long daysAgo, double seconds) {
+        TRAINED.put(mob.getUUID(), new Trained(today(mob) - daysAgo, seconds));
     }
 
     private static long today(Mob mob) {
@@ -169,12 +189,9 @@ public final class Struggles {
             return Outcome.SKIPPED;
         }
         var config = RestraintMod.config().struggle();
-        double spent = spentToday(mob);
-        if (spent + config.effortSeconds() > config.dailyEffortSeconds() + WEAR_EPSILON) {
-            // 今天挣够了，歇着；照慢节拍再看，过了这一天再挣。
-            remember(mob, true /* hopeless */, true /* resting */);
-            return counted(Outcome.SPENT);
-        }
+        double trained = trainedToday(mob);
+        // 今天记成训练的还没到上限，这次就记；到了照样挣，只是不记训练。
+        boolean training = trained + config.effortSeconds() <= config.dailyTrainingSeconds() + WEAR_EPSILON;
         long started = System.nanoTime();
         Optional<BodySnapshot> found = VanillaDamageFabric.inspectBody(mob);
         if (found.isEmpty()) {
@@ -185,13 +202,15 @@ public final class Struggles {
         boolean hopeless = hopeless(state, readings, tiers);
         long read = System.nanoTime();
         METRICS.stage(RestraintMetrics.Stage.READ, read - started);
-        Exertion exertion = exert(mob, body, readings);
+        Exertion exertion = exert(mob, body, readings, training);
         long exerted = System.nanoTime();
         METRICS.stage(RestraintMetrics.Stage.EXERT, exerted - read);
         if (exertion.body().isEmpty()) {
             return counted(refused(mob, hopeless, exertion.failure()));
         }
-        SPENT.put(mob.getUUID(), new Spent(today(mob), spent + config.effortSeconds()));
+        if (exertion.trained()) {
+            TRAINED.put(mob.getUUID(), new Trained(today(mob), trained + config.effortSeconds()));
+        }
         remember(mob, hopeless, false /* resting */);
         shake(mob, state);
         CuffKind shown = state.hands().isPresent() ? CuffKind.HANDS : CuffKind.LEGS;
@@ -264,24 +283,52 @@ public final class Struggles {
         MEMORY.put(mob.getUUID(), new Memory(hopeless, resting));
     }
 
-    private static Exertion exert(Mob mob, BodySnapshot body,
-                                                Map<CuffKind, MuscleBurst.Reading> readings) {
+    private static Exertion exert(Mob mob, BodySnapshot body, Map<CuffKind, MuscleBurst.Reading> readings,
+                                  boolean training) {
         // 一次挣扎把戴铐那几组肌肉一起做功，按身体当前版本原子提交；付不起就整笔不提交。
+        // 有活动宿主管这个身体就走活动入口（能记训练），都不管才走健康宿主的做功入口（只耗体力）。
         double seconds = RestraintMod.config().struggle().effortSeconds();
-        var loads = ExertTissues.newBuilder();
+        var loads = new ArrayList<ExertTissue>();
         for (var reading : readings.values()) {
             for (var load : reading.loads()) {
                 if (load.availableWatts() > 0) {
-                    loads.addLoads(ExertTissue.newBuilder()
+                    loads.add(ExertTissue.newBuilder()
                             .setTissueId(load.tissueId())
                             .setForceNewtons(0)
                             .setPowerWatts(load.availableWatts() * EFFORT_SHARE)
-                            .setDurationSeconds(seconds));
+                            .setDurationSeconds(seconds)
+                            .build());
                 }
             }
         }
-        if (loads.getLoadsCount() == 0) {
+        if (loads.isEmpty()) {
             return Exertion.refused(FailureCode.TISSUE_LOAD_EXCEEDED);
+        }
+        Exertion viaActivity = exertActivity(mob, body, loads, training);
+        if (!viaActivity.unbound()) {
+            return viaActivity;
+        }
+        return exertHealth(mob, body, loads);
+    }
+
+    private static Exertion exertActivity(Mob mob, BodySnapshot body, List<ExertTissue> loads, boolean training) {
+        // 只有身体声明了训练参数的组织才能标训练负荷；没声明的照常做功。
+        var trainable = new java.util.HashSet<String>();
+        for (var tissue : body.getStructure().getTissuesList()) {
+            if (tissue.hasTraining()) {
+                trainable.add(tissue.getId());
+            }
+        }
+        var plan = BodyActivity.newBuilder();
+        boolean anyTraining = false;
+        for (ExertTissue load : loads) {
+            boolean trains = training && trainable.contains(load.getTissueId());
+            anyTraining |= trains;
+            plan.addEfforts(ActivityEffort.newBuilder()
+                    .setTissueId(load.getTissueId())
+                    .setWatts(load.getPowerWatts())
+                    .setSeconds(load.getDurationSeconds())
+                    .setTraining(trains));
         }
         String requestId = UUID.randomUUID().toString();
         var envelope = RequestEnvelope.newBuilder()
@@ -290,7 +337,39 @@ public final class Struggles {
                 .setBodyCommand(BodyCommand.newBuilder()
                         .setBodyId(body.getId())
                         .setExpectedRevision(body.getRevision())
-                        .setExertTissues(loads));
+                        .setExecuteActivity(plan));
+        byte[] payload = ActivityHostProtobuf.encodeRequest(ActivityHostRequest.newBuilder()
+                .setProtocolVersion(MeridianProtocol.VERSION)
+                .setRequestId(requestId)
+                .setSubjectId(mob.getStringUUID())
+                .setActivity(envelope)
+                .build());
+        for (BodyActivityHost host : activityHosts) {
+            HealthHostResponse response = HealthHostProtobuf.decodeResponse(host.exchange(ACTIVITY_SOURCE, payload));
+            if (response.hasUnbound()) {
+                continue;
+            }
+            if (response.hasBody()) {
+                return Exertion.done(response.getBody(), anyTraining);
+            }
+            if (response.getFailure().getCode() == FailureCode.ACCESS_DENIED) {
+                // 这个宿主不让附属走做功活动（Humanoid 目前只放能力和进度）：照常挣，只是不记训练。
+                return Exertion.unboundHere();
+            }
+            return failed(mob, response.getFailure().getCode());
+        }
+        return Exertion.unboundHere();
+    }
+
+    private static Exertion exertHealth(Mob mob, BodySnapshot body, List<ExertTissue> loads) {
+        String requestId = UUID.randomUUID().toString();
+        var envelope = RequestEnvelope.newBuilder()
+                .setProtocolVersion(MeridianProtocol.VERSION)
+                .setRequestId(requestId)
+                .setBodyCommand(BodyCommand.newBuilder()
+                        .setBodyId(body.getId())
+                        .setExpectedRevision(body.getRevision())
+                        .setExertTissues(ExertTissues.newBuilder().addAllLoads(loads)));
         byte[] payload = HealthHostProtobuf.encodeRequest(HealthHostRequest.newBuilder()
                 .setProtocolVersion(MeridianProtocol.VERSION)
                 .setRequestId(requestId)
@@ -303,16 +382,19 @@ public final class Struggles {
                 continue;
             }
             if (response.hasBody()) {
-                return new Exertion(Optional.of(response.getBody()), FailureCode.FAILURE_CODE_UNSPECIFIED);
+                return Exertion.done(response.getBody(), false /* trained */);
             }
-            FailureCode code = response.getFailure().getCode();
-            if (code != FailureCode.TISSUE_LOAD_EXCEEDED && code != FailureCode.MODULE_UNAVAILABLE
-                    && code != FailureCode.REVISION_CONFLICT) {
-                LOGGER.warn("挣扎做功被身体宿主拒绝：{} {}", mob.getStringUUID(), code);
-            }
-            return Exertion.refused(code);
+            return failed(mob, response.getFailure().getCode());
         }
         return Exertion.refused(FailureCode.MODULE_UNAVAILABLE);
+    }
+
+    private static Exertion failed(Mob mob, FailureCode code) {
+        if (code != FailureCode.TISSUE_LOAD_EXCEEDED && code != FailureCode.MODULE_UNAVAILABLE
+                && code != FailureCode.REVISION_CONFLICT) {
+            LOGGER.warn("挣扎做功被身体宿主拒绝：{} {}", mob.getStringUUID(), code);
+        }
+        return Exertion.refused(code);
     }
 
     private static Outcome wear(Mob mob, Restraint state, Map<CuffKind, MuscleBurst.Reading> readings,

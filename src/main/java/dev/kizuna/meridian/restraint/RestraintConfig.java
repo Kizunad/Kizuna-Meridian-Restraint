@@ -23,10 +23,9 @@ public record RestraintConfig(Cuffing cuffing, Struggle struggle, double shackle
     public static final String FILE_NAME = "meridian-restraint.toml";
     private static final String DEFAULT_RESOURCE = "/" + FILE_NAME;
     private static final Set<String> ROOT_KEYS = Set.of("cuffing", "struggle", "shackles", "tether", "tiers");
-    private static final Set<String> CUFFING_KEYS = Set.of("weakened_part_ratio", "weakened_health_ratio",
-            "front_view_degrees");
+    private static final Set<String> CUFFING_KEYS = Set.of("weakened_health_ratio", "front_view_degrees");
     private static final Set<String> STRUGGLE_KEYS = Set.of("interval_ticks", "hopeless_interval_ticks",
-            "effort_seconds", "wear_per_excess", "snap_ratio", "daily_effort_seconds");
+            "effort_seconds", "wear_per_excess", "snap_ratio", "daily_training_seconds");
     private static final Set<String> SHACKLE_KEYS = Set.of("speed_multiplier");
     private static final Set<String> TETHER_KEYS = Set.of("radius", "lead_radius");
     private static final Set<String> TIER_KEYS = Set.of("arm_watts", "leg_watts");
@@ -35,7 +34,7 @@ public record RestraintConfig(Cuffing cuffing, Struggle struggle, double shackle
     private static final double MAX_EFFORT_SECONDS = 5;
     private static final double MAX_WEAR_PER_EXCESS = 100;
     private static final double MAX_SNAP_RATIO = 100;
-    private static final double MAX_DAILY_EFFORT_SECONDS = 86_400;
+    private static final double MAX_DAILY_TRAINING_SECONDS = 86_400;
     private static final int MAX_RADIUS = 32;
     private static final double MAX_WATTS = 1.0e7;
 
@@ -46,13 +45,13 @@ public record RestraintConfig(Cuffing cuffing, Struggle struggle, double shackle
         }
     }
 
-    /** 铐得上的条件：最伤部位的生命比例门槛、血量比例门槛；正前方多大的总角度算「看得见」。 */
-    public record Cuffing(double weakenedPartRatio, double weakenedHealthRatio, double frontViewDegrees) {
+    /** 铐得上的条件：血量比例门槛；正前方多大的总角度算「看得见」。 */
+    public record Cuffing(double weakenedHealthRatio, double frontViewDegrees) {
     }
 
-    /** 挣扎：两种间隔（tick）、每次做功秒数、每单位超出磨掉多少、当场崩断的比值、每只每天最多做功几秒。 */
+    /** 挣扎：两种间隔（tick）、每次做功秒数、每单位超出磨掉多少、当场崩断的比值、每只每天最多记几秒训练。 */
     public record Struggle(int intervalTicks, int hopelessIntervalTicks, double effortSeconds,
-                           double wearPerExcess, double snapRatio, double dailyEffortSeconds) {
+                           double wearPerExcess, double snapRatio, double dailyTrainingSeconds) {
     }
 
     /** 拴：拴在桩上的半径、牵着走时离人最远的格数。 */
@@ -102,7 +101,6 @@ public record RestraintConfig(Cuffing cuffing, Struggle struggle, double shackle
         TomlTable cuffingTable = table(toml, "cuffing");
         onlyKeys("cuffing", cuffingTable, CUFFING_KEYS);
         var cuffing = new Cuffing(
-                within("cuffing.weakened_part_ratio", number(cuffingTable, "weakened_part_ratio", "cuffing"), 0, 1),
                 within("cuffing.weakened_health_ratio", number(cuffingTable, "weakened_health_ratio", "cuffing"), 0, 1),
                 within("cuffing.front_view_degrees", number(cuffingTable, "front_view_degrees", "cuffing"), 0,
                         FULL_CIRCLE_DEGREES));
@@ -118,8 +116,8 @@ public record RestraintConfig(Cuffing cuffing, Struggle struggle, double shackle
                 open("struggle.wear_per_excess", number(struggleTable, "wear_per_excess", "struggle"), 0,
                         MAX_WEAR_PER_EXCESS),
                 open("struggle.snap_ratio", number(struggleTable, "snap_ratio", "struggle"), 1, MAX_SNAP_RATIO),
-                open("struggle.daily_effort_seconds", number(struggleTable, "daily_effort_seconds", "struggle"), 0,
-                        MAX_DAILY_EFFORT_SECONDS));
+                open("struggle.daily_training_seconds", number(struggleTable, "daily_training_seconds", "struggle"), 0,
+                        MAX_DAILY_TRAINING_SECONDS));
 
         TomlTable shackleTable = table(toml, "shackles");
         onlyKeys("shackles", shackleTable, SHACKLE_KEYS);

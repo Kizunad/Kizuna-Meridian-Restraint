@@ -29,6 +29,7 @@ final class RestraintFixtures {
     private static final int NAME_ID_LENGTH = 8;
     /** 写伤势时比打伤线再低这么多，免得生命折算的舍入正好压在线上。 */
     private static final double BELOW_LINE = 0.75;
+    private static final double CRIPPLED_PART_SHARE = 0.2;
     /** 生人附属存身体的存档键。 */
     private static final String HUMANOID_KEY = "meridian_humanoid";
     private static final String BODY_KEY = "body";
@@ -85,11 +86,11 @@ final class RestraintFixtures {
     }
 
     /**
-     * 只把一条胳膊（带手臂肌标签的组织所在的部位）打到部位门槛以下，其余部位和血条照旧，返回读回后的同一只。
-     * 验「打残一处就能铐」：血条仍在血量门槛以上。
+     * 只把一条胳膊（带手臂肌标签的组织所在的部位）打到只剩两成，其余部位和血条照旧，返回读回后的同一只。
+     * 验「只看血条」：胳膊残了、血条还在门槛以上，照样铐不上。
      */
     static Mob crippleArm(GameTestHelper test, Mob mob) {
-        double ratio = RestraintMod.config().cuffing().weakenedPartRatio() * BELOW_LINE;
+        double ratio = CRIPPLED_PART_SHARE;
         var snapshot = VanillaDamageFabric.inspectBody(mob).orElseThrow().toBuilder();
         var structure = snapshot.getStructure();
         String arm = structure.getTissuesList().stream()
