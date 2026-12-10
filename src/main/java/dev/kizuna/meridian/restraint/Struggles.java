@@ -16,7 +16,6 @@ import dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.RequestEnvelope;
 import dev.kizuna.meridian.server.BodyActivityHost;
 import dev.kizuna.meridian.server.BodyHealthHost;
-import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,6 +23,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Items;
 import org.slf4j.Logger;
@@ -54,7 +54,6 @@ import java.util.function.Function;
  */
 public final class Struggles {
     private static final Logger LOGGER = LoggerFactory.getLogger("meridian_restraint");
-    private static final String HEALTH_HOST_ENTRYPOINT = "meridian_health_host";
     private static final String ACTIVITY_HOST_ENTRYPOINT = "meridian_activity_host";
     /** 向活动宿主报的附属来源。 */
     static final String ACTIVITY_SOURCE = "meridian_restraint:struggle";
@@ -116,10 +115,8 @@ public final class Struggles {
     }
 
     static void start() {
-        hosts = FabricLoader.getInstance().getEntrypoints(HEALTH_HOST_ENTRYPOINT, BodyHealthHost.class);
-        if (hosts.isEmpty()) {
-            throw new IllegalStateException("囚禁附属缺少必需的身体宿主");
-        }
+        Bodies.start();
+        hosts = Bodies.hosts();
         activityHosts = FabricLoader.getInstance().getEntrypoints(ACTIVITY_HOST_ENTRYPOINT, BodyActivityHost.class);
     }
 
@@ -135,17 +132,17 @@ public final class Struggles {
     }
 
     /** 这只生物今天已经有多少秒挣扎记成了训练。 */
-    public static double trainedToday(Mob mob) {
+    public static double trainedToday(LivingEntity mob) {
         Trained trained = TRAINED.get(mob.getUUID());
         return trained == null ? 0 : trained.on(today(mob));
     }
 
     /** GameTest 用：直接记这只生物在「今天往前 daysAgo 天」有多少秒挣扎记成了训练。 */
-    static void recordTrained(Mob mob, long daysAgo, double seconds) {
+    static void recordTrained(LivingEntity mob, long daysAgo, double seconds) {
         TRAINED.put(mob.getUUID(), new Trained(today(mob) - daysAgo, seconds));
     }
 
-    private static long today(Mob mob) {
+    private static long today(LivingEntity mob) {
         return ((ServerLevel) mob.level()).getOverworldClockTime() / TICKS_PER_DAY;
     }
 
@@ -178,12 +175,12 @@ public final class Struggles {
     }
 
     /** 立刻挣扎一次，上限照配置。 */
-    public static Outcome struggle(Mob mob) {
+    public static Outcome struggle(LivingEntity mob) {
         return struggle(mob, RestraintMod.config()::tier);
     }
 
     /** 立刻挣扎一次，各档上限由调用方给（GameTest 按这只生物实测的爆发定上限）。 */
-    public static Outcome struggle(Mob mob, Function<String, CuffTier> tiers) {
+    public static Outcome struggle(LivingEntity mob, Function<String, CuffTier> tiers) {
         Restraint state = Restraints.state(mob);
         if (!state.cuffed()) {
             return Outcome.SKIPPED;
@@ -193,7 +190,7 @@ public final class Struggles {
         // 今天记成训练的还没到上限，这次就记；到了照样挣，只是不记训练。
         boolean training = trained + config.effortSeconds() <= config.dailyTrainingSeconds() + WEAR_EPSILON;
         long started = System.nanoTime();
-        Optional<BodySnapshot> found = VanillaDamageFabric.inspectBody(mob);
+        Optional<BodySnapshot> found = Bodies.inspect(mob);
         if (found.isEmpty()) {
             return counted(Outcome.NO_BODY);
         }
@@ -226,15 +223,15 @@ public final class Struggles {
     }
 
     /** 这只生物某组肌肉不算疲劳的爆发（瓦）；没身体时为空。GameTest 和交付表格用。 */
-    public static Optional<Double> peakWatts(Mob mob, CuffKind kind) {
-        return VanillaDamageFabric.existingMobBody(mob).map(body -> MuscleBurst.read(body, kind).peakWatts());
+    public static Optional<Double> peakWatts(LivingEntity mob, CuffKind kind) {
+        return Bodies.committed(mob).map(body -> MuscleBurst.read(body, kind).peakWatts());
     }
 
     /** 这只生物的某组肌肉和它身上那副铐的比值；没铐或没身体时为空。 */
-    public static Optional<Double> ratio(Mob mob, CuffKind kind) {
+    public static Optional<Double> ratio(LivingEntity mob, CuffKind kind) {
         Restraint state = Restraints.state(mob);
         var cuff = state.cuff(kind);
-        var body = VanillaDamageFabric.existingMobBody(mob);
+        var body = Bodies.committed(mob);
         if (cuff.isEmpty() || body.isEmpty()) {
             return Optional.empty();
         }
@@ -269,7 +266,7 @@ public final class Struggles {
         return reading.peakWatts() / limit;
     }
 
-    private static Outcome refused(Mob mob, boolean hopeless, FailureCode failure) {
+    private static Outcome refused(LivingEntity mob, boolean hopeless, FailureCode failure) {
         // 撞版本（这一 tick 里别的东西先改了身体）不算累，下个正常节拍再试；累得出不了力的歇一个慢节拍。
         if (failure == FailureCode.REVISION_CONFLICT) {
             remember(mob, hopeless, false /* resting */);
@@ -279,11 +276,11 @@ public final class Struggles {
         return Outcome.EXHAUSTED;
     }
 
-    private static void remember(Mob mob, boolean hopeless, boolean resting) {
+    private static void remember(LivingEntity mob, boolean hopeless, boolean resting) {
         MEMORY.put(mob.getUUID(), new Memory(hopeless, resting));
     }
 
-    private static Exertion exert(Mob mob, BodySnapshot body, Map<CuffKind, MuscleBurst.Reading> readings,
+    private static Exertion exert(LivingEntity mob, BodySnapshot body, Map<CuffKind, MuscleBurst.Reading> readings,
                                   boolean training) {
         // 一次挣扎把戴铐那几组肌肉一起做功，按身体当前版本原子提交；付不起就整笔不提交。
         // 有活动宿主管这个身体就走活动入口（能记训练），都不管才走健康宿主的做功入口（只耗体力）。
@@ -311,7 +308,7 @@ public final class Struggles {
         return exertHealth(mob, body, loads);
     }
 
-    private static Exertion exertActivity(Mob mob, BodySnapshot body, List<ExertTissue> loads, boolean training) {
+    private static Exertion exertActivity(LivingEntity mob, BodySnapshot body, List<ExertTissue> loads, boolean training) {
         // 只有身体声明了训练参数的组织才能标训练负荷；没声明的照常做功。
         var trainable = new java.util.HashSet<String>();
         for (var tissue : body.getStructure().getTissuesList()) {
@@ -361,7 +358,7 @@ public final class Struggles {
         return Exertion.unboundHere();
     }
 
-    private static Exertion exertHealth(Mob mob, BodySnapshot body, List<ExertTissue> loads) {
+    private static Exertion exertHealth(LivingEntity mob, BodySnapshot body, List<ExertTissue> loads) {
         String requestId = UUID.randomUUID().toString();
         var envelope = RequestEnvelope.newBuilder()
                 .setProtocolVersion(MeridianProtocol.VERSION)
@@ -389,7 +386,7 @@ public final class Struggles {
         return Exertion.refused(FailureCode.MODULE_UNAVAILABLE);
     }
 
-    private static Exertion failed(Mob mob, FailureCode code) {
+    private static Exertion failed(LivingEntity mob, FailureCode code) {
         if (code != FailureCode.TISSUE_LOAD_EXCEEDED && code != FailureCode.MODULE_UNAVAILABLE
                 && code != FailureCode.REVISION_CONFLICT) {
             LOGGER.warn("挣扎做功被身体宿主拒绝：{} {}", mob.getStringUUID(), code);
@@ -397,7 +394,7 @@ public final class Struggles {
         return Exertion.refused(code);
     }
 
-    private static Outcome wear(Mob mob, Restraint state, Map<CuffKind, MuscleBurst.Reading> readings,
+    private static Outcome wear(LivingEntity mob, Restraint state, Map<CuffKind, MuscleBurst.Reading> readings,
                                 Function<String, CuffTier> tiers) {
         // 各副铐各算各的：比值到崩断线当场断；超出上限的按超出量磨损，磨满断。
         var config = RestraintMod.config().struggle();
@@ -431,14 +428,14 @@ public final class Struggles {
         return outcome;
     }
 
-    private static void dropReleasedTether(Mob mob, Restraint before, Restraint after) {
+    private static void dropReleasedTether(LivingEntity mob, Restraint before, Restraint after) {
         // 两副铐都断了，锁链跟着脱落，掉在原地。
         if (before.tether().isPresent() && after.tether().isEmpty()) {
             Tethers.dropChain(mob);
         }
     }
 
-    private static void shake(Mob mob, Restraint state) {
+    private static void shake(LivingEntity mob, Restraint state) {
         // 挣一下：身子拧一下，铁链哗啦一声。
         if (!(mob.level() instanceof ServerLevel level)) {
             return;
@@ -452,7 +449,7 @@ public final class Struggles {
                 STRUGGLE_PARTICLES, PARTICLE_SPREAD, PARTICLE_SPREAD, PARTICLE_SPREAD, PARTICLE_SPEED);
     }
 
-    private static void breakEffects(Mob mob, List<CuffKind> broken) {
+    private static void breakEffects(LivingEntity mob, List<CuffKind> broken) {
         if (!(mob.level() instanceof ServerLevel level)) {
             return;
         }

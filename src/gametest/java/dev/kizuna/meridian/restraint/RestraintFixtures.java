@@ -120,7 +120,7 @@ final class RestraintFixtures {
     }
 
     /** 两档上限都按这只生物实测的爆发乘 {@code limitShare}：比值正好是 1 / limitShare。 */
-    static Function<String, CuffTier> tiersAt(Mob mob, double limitShare) {
+    static Function<String, CuffTier> tiersAt(net.minecraft.world.entity.LivingEntity mob, double limitShare) {
         double arms = Struggles.peakWatts(mob, CuffKind.HANDS).orElseThrow() * limitShare;
         double legs = Struggles.peakWatts(mob, CuffKind.LEGS).orElseThrow() * limitShare;
         Map<String, CuffTier> tiers = Map.of(

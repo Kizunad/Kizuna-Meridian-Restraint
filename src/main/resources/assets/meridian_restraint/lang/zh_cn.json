@@ -16,5 +16,9 @@
   "message.meridian_restraint.refused.no_limbs": "这东西没有能铐的手脚，上不了铐。",
   "message.meridian_restraint.refused.already_cuffed": "此处已经铐着了。",
   "technique.meridian_restraint.hands_cuffed": "双手正被铐住，施展不出招式。",
-  "technique.meridian_restraint.legs_shackled": "脚下戴着镣铐，腿法与轻功皆无法动用。"
+  "technique.meridian_restraint.legs_shackled": "脚下戴着镣铐，腿法与轻功皆无法动用。",
+  "message.meridian_restraint.refused.immune": "此时无法对此人上铐。",
+  "message.meridian_restraint.bound_hint": "已被铐住，按 %s 挣扎",
+  "key.meridian_restraint.struggle": "被铐时挣扎",
+  "key.category.meridian_restraint.restraint": "囚禁"
 }

@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 
 /**
@@ -36,17 +37,21 @@ public final class RestraintMod implements ModInitializer {
         config = RestraintConfig.load(FabricLoader.getInstance().getConfigDir().resolve(RestraintConfig.FILE_NAME));
         Restraints.register();
         RestraintItems.register();
+        PlayerRestraints.register();
         Tethers.register();
         RestraintCasts.register();
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof Mob mob) {
-                Restraints.loaded(mob);
+            if (entity instanceof LivingEntity living) {
+                Restraints.loaded(living);
             }
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
-            if (entity instanceof Mob mob) {
-                Restraints.unloaded(mob);
-                Struggles.forget(mob.getUUID());
+            if (entity instanceof LivingEntity living) {
+                Restraints.unloaded(living);
+                if (living instanceof Mob) {
+                    // 玩家的当日训练账跟人走，下线重登不清零。
+                    Struggles.forget(living.getUUID());
+                }
             }
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
@@ -61,6 +66,7 @@ public final class RestraintMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             Restraints.clear();
             Struggles.clear();
+            PlayerRestraints.clear();
             RestraintCasts.serverStopped();
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {

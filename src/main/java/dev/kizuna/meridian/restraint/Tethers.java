@@ -14,6 +14,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +42,7 @@ public final class Tethers {
     private static final int FOLLOW_INTERVAL_TICKS = 10;
     private static final int ANCHOR_CHECK_INTERVAL_TICKS = 20;
     private static final double FOLLOW_SPEED = 1.0;
+    private static final double PLAYER_SNAP_MARGIN = 2;
     private static final double ANCHOR_HEIGHT = 0.75;
     private static final float SOUND_VOLUME = 1.0F;
     private static final float SOUND_PITCH = 1.0F;
@@ -55,7 +57,7 @@ public final class Tethers {
     }
 
     private static InteractionResult useOnEntity(Player player, InteractionHand hand, Entity entity) {
-        if (!(entity instanceof Mob mob) || hand != InteractionHand.MAIN_HAND) {
+        if (!(entity instanceof LivingEntity mob) || hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.PASS;
         }
         Restraint state = Restraints.state(mob);
@@ -85,14 +87,14 @@ public final class Tethers {
         if (hand != InteractionHand.MAIN_HAND || !player.level().getBlockState(pos).is(ANCHORS)) {
             return InteractionResult.PASS;
         }
-        List<Mob> led = ledBy(player);
+        List<LivingEntity> led = ledBy(player);
         if (led.isEmpty()) {
             return InteractionResult.PASS;
         }
         if (!(player.level() instanceof ServerLevel level)) {
             return InteractionResult.SUCCESS;
         }
-        for (Mob mob : led) {
+        for (LivingEntity mob : led) {
             anchor(mob, pos);
         }
         level.playSound(null, pos, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, SOUND_VOLUME, SOUND_PITCH);
@@ -100,28 +102,36 @@ public final class Tethers {
     }
 
     /** 牵在这个玩家手上。 */
-    public static void lead(Mob mob, Player player) {
+    public static void lead(LivingEntity mob, Player player) {
         var tether = Restraint.Tether.led(player.getUUID(), RestraintMod.config().tether().leadRadius());
         Restraints.put(mob, Restraints.state(mob).withTether(Optional.of(tether)));
-        mob.clearHome();
+        clearHome(mob);
         // 锁链套上牵在手里，用拴绳系上的声音。
         player.level().playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.LEAD_TIED,
                 SoundSource.NEUTRAL, SOUND_VOLUME, SOUND_PITCH);
     }
 
     /** 拴在这个方块上，半径照配置。 */
-    public static void anchor(Mob mob, BlockPos pos) {
+    public static void anchor(LivingEntity mob, BlockPos pos) {
         anchor(mob, pos, RestraintMod.config().tether().radius());
     }
 
     /** 拴在这个方块上，指定半径（格）。 */
-    public static void anchor(Mob mob, BlockPos pos, int radius) {
+    public static void anchor(LivingEntity mob, BlockPos pos, int radius) {
         Restraints.put(mob, Restraints.state(mob).withTether(Optional.of(Restraint.Tether.anchored(pos, radius))));
-        mob.setHomeTo(pos, radius);
-        mob.getNavigation().stop();
+        if (mob instanceof Mob creature) {
+            creature.setHomeTo(pos, radius);
+            creature.getNavigation().stop();
+        }
     }
 
-    private static void release(Mob mob, ServerPlayer player) {
+    private static void clearHome(LivingEntity entity) {
+        if (entity instanceof Mob mob) {
+            mob.clearHome();
+        }
+    }
+
+    private static void release(LivingEntity mob, ServerPlayer player) {
         // 先解锁链，再取手铐，最后取脚铐；取下的东西还给动手的人。
         Restraint state = Restraints.state(mob);
         ItemStack returned;
@@ -130,7 +140,7 @@ public final class Tethers {
         if (state.tether().isPresent()) {
             returned = new ItemStack(Items.IRON_CHAIN);
             updated = state.withTether(Optional.empty());
-            mob.clearHome();
+            clearHome(mob);
             sound = SoundEvents.LEAD_UNTIED;
         } else {
             CuffKind kind = state.hands().isPresent() ? CuffKind.HANDS : CuffKind.LEGS;
@@ -148,8 +158,8 @@ public final class Tethers {
     }
 
     /** 锁链脱落（铐断了、桩没了、牵的人走了）：清拴、清家，锁链掉在生物脚下。 */
-    static void dropChain(Mob mob) {
-        mob.clearHome();
+    static void dropChain(LivingEntity mob) {
+        clearHome(mob);
         if (mob.level() instanceof ServerLevel level) {
             level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.CHAIN_FALL, SoundSource.NEUTRAL,
                     SOUND_VOLUME, SOUND_PITCH);
@@ -157,15 +167,18 @@ public final class Tethers {
         }
     }
 
-    private static List<Mob> ledBy(Player player) {
-        return player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(LEAD_SEARCH_RADIUS),
-                mob -> Restraints.state(mob).tether().flatMap(Restraint.Tether::leader)
+    private static List<LivingEntity> ledBy(Player player) {
+        return player.level().getEntitiesOfClass(LivingEntity.class,
+                player.getBoundingBox().inflate(LEAD_SEARCH_RADIUS),
+                mob -> mob != player && Restraints.state(mob).tether().flatMap(Restraint.Tether::leader)
                         .filter(player.getUUID()::equals).isPresent());
     }
 
     static void tick(MinecraftServer server) {
         long tick = server.getTickCount();
-        for (Mob mob : List.copyOf(Restraints.loaded())) {
+        var tethered = new java.util.ArrayList<LivingEntity>(Restraints.loaded());
+        tethered.addAll(Restraints.players());
+        for (LivingEntity mob : tethered) {
             Restraint state = Restraints.state(mob);
             if (state.tether().isEmpty() || !mob.isAlive()) {
                 continue;
@@ -181,7 +194,7 @@ public final class Tethers {
         }
     }
 
-    private static Optional<Vec3> holder(MinecraftServer server, Mob mob, Restraint.Tether tether, long tick) {
+    private static Optional<Vec3> holder(MinecraftServer server, LivingEntity mob, Restraint.Tether tether, long tick) {
         // 拴点还在就返回拴点位置；桩被拆了、牵的人不在这个维度或离得太远，返回空，锁链脱落。
         if (tether.anchor().isPresent()) {
             BlockPos anchor = tether.anchor().get();
@@ -202,7 +215,7 @@ public final class Tethers {
         return Optional.of(leader.position());
     }
 
-    private static void pull(Mob mob, Vec3 holder, Restraint.Tether tether, long tick) {
+    private static void pull(LivingEntity mob, Vec3 holder, Restraint.Tether tether, long tick) {
         // 跑出半径就像被拴绳拉住：按超出的长度往回加速度，速度封顶；牵着走时还让它自己往人那边走。
         Vec3 offset = holder.subtract(mob.position());
         double distance = offset.length();
@@ -210,11 +223,17 @@ public final class Tethers {
             return;
         }
         double strength = Math.min(MAX_PULL, (distance - tether.radius()) * PULL_STIFFNESS);
+        if (mob instanceof ServerPlayer player && distance > tether.radius() + PLAYER_SNAP_MARGIN) {
+            // 玩家的移动由客户端说了算，推速度拉不住硬跑的；跑出半径太多直接拉回半径边上。
+            Vec3 back = holder.subtract(offset.scale(tether.radius() / distance));
+            player.teleportTo(back.x, player.getY(), back.z);
+            return;
+        }
         mob.setDeltaMovement(mob.getDeltaMovement().add(offset.scale(strength / distance)));
         mob.hurtMarked = true;
         boolean follow = tether.leader().isPresent() && Cadence.due(tick, mob, FOLLOW_INTERVAL_TICKS);
-        if (follow) {
-            mob.getNavigation().moveTo(holder.x, holder.y, holder.z, FOLLOW_SPEED);
+        if (follow && mob instanceof Mob creature) {
+            creature.getNavigation().moveTo(holder.x, holder.y, holder.z, FOLLOW_SPEED);
         }
     }
 }

@@ -5,6 +5,7 @@ import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import dev.kizuna.playeranimation.server.ServerPlayerAnimations;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 
@@ -41,35 +42,52 @@ final class RestraintAnimations {
         // 只有静态入口。
     }
 
-    /** 状态改了或生物刚进世界：按铐和拴换状态循环。 */
-    static void sync(Mob mob, Restraint state) {
-        if (!(mob.level() instanceof ServerLevel)) {
+    /** 状态改了或生物、玩家刚进世界：按铐和拴换状态循环。 */
+    static void sync(LivingEntity entity, Restraint state) {
+        if (!(entity.level() instanceof ServerLevel)) {
             return;
         }
-        Optional<String> desired = loop(state).map(id -> variant(mob, id));
-        String current = LOOPS.get(mob.getUUID());
+        Optional<String> desired = loop(state).map(id -> variant(entity, id));
+        String current = LOOPS.get(entity.getUUID());
         if (desired.isPresent() && desired.get().equals(current)) {
             return;
         }
         if (current != null) {
-            MobAnimationServer.stop(mob, current);
-            LOOPS.remove(mob.getUUID());
+            stop(entity, current);
+            LOOPS.remove(entity.getUUID());
         }
         if (desired.isPresent()) {
-            MobAnimationServer.repeat(mob, desired.get());
-            LOOPS.put(mob.getUUID(), desired.get());
+            repeat(entity, desired.get());
+            LOOPS.put(entity.getUUID(), desired.get());
         }
         if (!state.cuffed()) {
             // 铐全断了：崩开那一下起播的挣扎动作立刻停，不然手还并在身前挣上一两秒。
-            Struggling struggling = STRUGGLE_UNTIL.remove(mob.getUUID());
-            if (struggling != null && mob.level().getGameTime() < struggling.until()) {
-                MobAnimationServer.stop(mob, struggling.clip());
+            Struggling struggling = STRUGGLE_UNTIL.remove(entity.getUUID());
+            if (struggling != null && entity.level().getGameTime() < struggling.until()) {
+                stop(entity, struggling.clip());
             }
         }
     }
 
+    private static void repeat(LivingEntity entity, String clip) {
+        // 生物走 PA Mobs；玩家走 PA 本体（循环段由剪辑自己声明循环）。
+        if (entity instanceof Mob mob) {
+            MobAnimationServer.repeat(mob, clip);
+        } else if (entity instanceof ServerPlayer player) {
+            ServerPlayerAnimations.play(player, clip);
+        }
+    }
+
+    private static void stop(LivingEntity entity, String clip) {
+        if (entity instanceof Mob mob) {
+            MobAnimationServer.stop(mob, clip);
+        } else if (entity instanceof ServerPlayer player) {
+            ServerPlayerAnimations.stop(player, clip);
+        }
+    }
+
     /** 实际挣了一下：戴手铐挣手，只戴脚铐挣脚；比值越低放得越慢。 */
-    static void struggled(Mob mob, Restraint state, double ratio) {
+    static void struggled(LivingEntity mob, Restraint state, double ratio) {
         long now = mob.level().getGameTime();
         Struggling playing = STRUGGLE_UNTIL.get(mob.getUUID());
         if (playing != null && now < playing.until()) {
@@ -80,7 +98,11 @@ final class RestraintAnimations {
         double seconds = hands ? STRUGGLE_HANDS_SECONDS : STRUGGLE_LEGS_SECONDS;
         float rate = (float) Math.clamp(ratio, SLOWEST_STRUGGLE_RATE, FULL_RATE);
         String shown = variant(mob, clip);
-        MobAnimationServer.playFrom(mob, shown, now, rate);
+        if (mob instanceof Mob creature) {
+            MobAnimationServer.playFrom(creature, shown, now, rate);
+        } else if (mob instanceof ServerPlayer player) {
+            ServerPlayerAnimations.playFrom(player, shown, now, rate);
+        }
         STRUGGLE_UNTIL.put(mob.getUUID(),
                 new Struggling(shown, now + (long) Math.ceil(seconds * TICKS_PER_SECOND / rate)));
     }
@@ -90,7 +112,7 @@ final class RestraintAnimations {
         ServerPlayerAnimations.play(player, PlayerAnimationAction.RESTRAINT_APPLY_CUFFS);
     }
 
-    static void unloaded(Mob mob) {
+    static void unloaded(LivingEntity mob) {
         // 出世界时 PA Mobs 那边不再补发，本地记录一起清；回来时 sync 重新起播。
         LOOPS.remove(mob.getUUID());
         STRUGGLE_UNTIL.remove(mob.getUUID());
@@ -102,7 +124,7 @@ final class RestraintAnimations {
     }
 
     /** 测试用：这只生物现在在放哪段挣扎动作（没放完的）。 */
-    static Optional<String> struggleOf(Mob mob) {
+    static Optional<String> struggleOf(LivingEntity mob) {
         Struggling playing = STRUGGLE_UNTIL.get(mob.getUUID());
         if (playing == null || mob.level().getGameTime() >= playing.until()) {
             return Optional.empty();
@@ -111,7 +133,7 @@ final class RestraintAnimations {
     }
 
     /** 测试用：这只生物现在挂着哪段状态循环。 */
-    static Optional<String> loopOf(Mob mob) {
+    static Optional<String> loopOf(LivingEntity mob) {
         return Optional.ofNullable(LOOPS.get(mob.getUUID()));
     }
 
@@ -126,7 +148,7 @@ final class RestraintAnimations {
         return Optional.empty();
     }
 
-    private static String variant(Mob mob, String clip) {
+    private static String variant(LivingEntity mob, String clip) {
         if (mob instanceof AbstractVillager) {
             return clip + ROBED_SUFFIX;
         }

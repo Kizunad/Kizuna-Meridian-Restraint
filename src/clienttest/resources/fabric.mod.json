@@ -5,7 +5,8 @@
   "environment": "client",
   "entrypoints": {
     "fabric-client-gametest": [
-      "dev.kizuna.meridian.restraint.clienttest.RestraintScenes"
+      "dev.kizuna.meridian.restraint.clienttest.RestraintScenes",
+      "dev.kizuna.meridian.restraint.clienttest.PlayerRestraintScenes"
     ]
   },
   "depends": {

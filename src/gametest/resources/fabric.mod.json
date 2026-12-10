@@ -9,7 +9,8 @@
       "dev.kizuna.meridian.restraint.StruggleGameTest",
       "dev.kizuna.meridian.restraint.TetherGameTest",
       "dev.kizuna.meridian.restraint.RestraintAnimationGameTest",
-      "dev.kizuna.meridian.restraint.RestraintPerfGameTest"
+      "dev.kizuna.meridian.restraint.RestraintPerfGameTest",
+      "dev.kizuna.meridian.restraint.PlayerRestraintGameTest"
     ]
   },
   "depends": {

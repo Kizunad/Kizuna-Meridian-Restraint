@@ -16,5 +16,9 @@
   "message.meridian_restraint.refused.no_limbs": "This has no hands or feet to cuff.",
   "message.meridian_restraint.refused.already_cuffed": "Already cuffed here.",
   "technique.meridian_restraint.hands_cuffed": "Your hands are cuffed; no form can be used.",
-  "technique.meridian_restraint.legs_shackled": "Your feet are shackled; leg forms and lightness skills can't be used."
+  "technique.meridian_restraint.legs_shackled": "Your feet are shackled; leg forms and lightness skills can't be used.",
+  "message.meridian_restraint.refused.immune": "This person cannot be cuffed right now.",
+  "message.meridian_restraint.bound_hint": "Cuffed. Press %s to struggle",
+  "key.meridian_restraint.struggle": "Struggle while cuffed",
+  "key.category.meridian_restraint.restraint": "Custody"
 }

@@ -7,6 +7,8 @@ import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueDefi
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueEffect;
 import dev.kizuna.meridian.technique.server.TechniqueService;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 
 import java.util.Optional;
@@ -44,11 +46,11 @@ public final class RestraintCasts {
     }
 
     private static Optional<String> check(TechniqueService service, UUID entityUuid, CastRequest request) {
-        // 只管戴铐的生物；找不到实体或没戴铐就放行。
+        // 只管戴铐的生物和玩家；找不到实体或没戴铐就放行。
         if (server == null) {
             return Optional.empty();
         }
-        Mob mob = find(entityUuid);
+        LivingEntity mob = find(entityUuid);
         if (mob == null) {
             return Optional.empty();
         }
@@ -69,10 +71,16 @@ public final class RestraintCasts {
         return Optional.empty();
     }
 
-    private static Mob find(UUID entityUuid) {
+    private static LivingEntity find(UUID entityUuid) {
         for (Mob mob : Restraints.loaded()) {
             if (mob.getUUID().equals(entityUuid)) {
                 return mob;
+            }
+        }
+        for (ServerPlayer player : Restraints.players()) {
+            if (player.getUUID().equals(entityUuid)) {
+                // 创造、旁观模式不受铐的限制。
+                return player.isCreative() || player.isSpectator() ? null : player;
             }
         }
         return null;

@@ -1,5 +1,16 @@
 package dev.kizuna.meridian.restraint.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.kizuna.meridian.restraint.PlayerRestraints;
+import dev.kizuna.meridian.restraint.RestraintMod;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.kizuna.meridian.restraint.Restraint;
@@ -16,7 +27,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -47,10 +57,40 @@ public final class RestraintClient implements ClientModInitializer {
     private static final double LEADER_HAND_HEIGHT = 0.6;
     private static final double ANCHOR_HEIGHT = 0.75;
     private static final int MAX_SEGMENTS = 64;
+    private static final int HINT_INTERVAL_TICKS = 60;
+    private static KeyMapping struggleKey;
 
     @Override
     public void onInitializeClient() {
         LevelRenderEvents.COLLECT_SUBMITS.register(RestraintClient::render);
+        // 挣扎键归在「拘押」一类，默认 X，可改（待定 C 按推荐）。
+        KeyMapping.Category category = KeyMapping.Category.register(RestraintMod.id("restraint"));
+        struggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.meridian_restraint.struggle",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, category));
+        ClientTickEvents.END_CLIENT_TICK.register(RestraintClient::tick);
+    }
+
+    /** 挣扎键（客户端测试按它）。 */
+    public static KeyMapping struggleKey() {
+        return struggleKey;
+    }
+
+    private static void tick(Minecraft client) {
+        // 戴着铐：每按一下发一个挣扎包（限速在服务端），隔一会儿在动作栏提示一次怎么挣。
+        LocalPlayer player = client.player;
+        if (player == null) {
+            return;
+        }
+        boolean bound = Restraints.state(player).cuffed() && !player.isCreative() && !player.isSpectator();
+        while (struggleKey.consumeClick()) {
+            if (bound) {
+                ClientPlayNetworking.send(new PlayerRestraints.Struggle());
+            }
+        }
+        if (bound && player.tickCount % HINT_INTERVAL_TICKS == 0) {
+            player.sendOverlayMessage(Component.translatable("message.meridian_restraint.bound_hint",
+                    struggleKey.getTranslatedKeyMessage()));
+        }
     }
 
     private static void render(LevelRenderContext context) {
@@ -64,7 +104,7 @@ public final class RestraintClient implements ClientModInitializer {
         Vec3 camera = context.levelState().cameraRenderState.pos;
         PoseStack matrices = context.poseStack();
         for (Entity entity : level.entitiesForRendering()) {
-            if (!(entity instanceof Mob mob) || !mob.hasAttached(Restraints.STATE)) {
+            if (!(entity instanceof LivingEntity mob) || !mob.hasAttached(Restraints.STATE)) {
                 continue;
             }
             Restraint state = Restraints.state(mob);

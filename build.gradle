@@ -73,6 +73,8 @@ dependencies {
     gametestImplementation('dev.kizuna.meridian.technique:fabric') { transitive = false }
     gametestImplementation('dev.kizuna.meridian.technique:server') { transitive = false }
     gametestImplementation('dev.kizuna.meridian.technique:shared') { transitive = false }
+    // 玩家被铐的 GameTest 要走正式进服的假玩家（有 Human 身体），夹具来自功法库的 testFixtures。
+    gametestImplementation testFixtures('dev.kizuna.meridian.technique:fabric')
 }
 
 loom {
