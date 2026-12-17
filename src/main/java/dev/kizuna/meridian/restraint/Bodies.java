@@ -1,10 +1,6 @@
 package dev.kizuna.meridian.restraint;
 
-import dev.kizuna.meridian.protocol.HealthHostProtobuf;
-import dev.kizuna.meridian.protocol.MeridianProtocol;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
-import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostRequest;
-import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostResponse;
 import dev.kizuna.meridian.server.BodyHealthHost;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
 import net.fabricmc.loader.api.FabricLoader;
@@ -13,7 +9,6 @@ import net.minecraft.world.entity.Mob;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * 读戴铐对象的身体。生物走 Vanilla-Damage 的读法（推进到此刻、首次会建身；或只读已提交的）；
@@ -55,19 +50,18 @@ final class Bodies {
     }
 
     private static Optional<BodySnapshot> inspectHost(LivingEntity entity) {
-        String requestId = UUID.randomUUID().toString();
-        byte[] payload = HealthHostProtobuf.encodeRequest(HealthHostRequest.newBuilder()
-                .setProtocolVersion(MeridianProtocol.VERSION)
-                .setRequestId(requestId)
-                .setSubjectId(entity.getStringUUID())
-                .setInspect(true)
-                .build());
+        // 进程内读身体，不编码、不解析整具身体；未认领问下一个宿主，认领了但拒绝当作没有身体。
+        String subjectId = entity.getStringUUID();
         for (BodyHealthHost host : hosts) {
-            HealthHostResponse response = HealthHostProtobuf.decodeResponse(host.exchange(payload));
-            if (response.hasUnbound()) {
-                continue;
+            Optional<BodySnapshot> body;
+            try {
+                body = host.inspect(subjectId);
+            } catch (BodyHealthHost.Rejected rejected) {
+                return Optional.empty();
             }
-            return response.hasBody() ? Optional.of(response.getBody()) : Optional.empty();
+            if (body.isPresent()) {
+                return body;
+            }
         }
         return Optional.empty();
     }
