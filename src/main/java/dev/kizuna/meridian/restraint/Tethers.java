@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.restraint;
 
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.core.BlockPos;
@@ -8,7 +9,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
@@ -97,7 +97,8 @@ public final class Tethers {
         for (LivingEntity mob : led) {
             anchor(mob, pos);
         }
-        level.playSound(null, pos, SoundEvents.CHAIN_PLACE, SoundSource.BLOCKS, SOUND_VOLUME, SOUND_PITCH);
+        level.playSound(null, pos,
+                MeridianSounds.get("restraint.chain.fasten"), SoundSource.BLOCKS, SOUND_VOLUME, SOUND_PITCH);
         return InteractionResult.SUCCESS_SERVER;
     }
 
@@ -106,8 +107,8 @@ public final class Tethers {
         var tether = Restraint.Tether.led(player.getUUID(), RestraintMod.config().tether().leadRadius());
         Restraints.put(mob, Restraints.state(mob).withTether(Optional.of(tether)));
         clearHome(mob);
-        // 锁链套上牵在手里，用拴绳系上的声音。
-        player.level().playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.LEAD_TIED,
+        // 锁链套上牵在手里，勒紧的一声。
+        player.level().playSound(null, mob.getX(), mob.getY(), mob.getZ(), MeridianSounds.get("restraint.rope.tie"),
                 SoundSource.NEUTRAL, SOUND_VOLUME, SOUND_PITCH);
     }
 
@@ -141,13 +142,13 @@ public final class Tethers {
             returned = new ItemStack(Items.IRON_CHAIN);
             updated = state.withTether(Optional.empty());
             clearHome(mob);
-            sound = SoundEvents.LEAD_UNTIED;
+            sound = MeridianSounds.get("restraint.rope.untie");
         } else {
             CuffKind kind = state.hands().isPresent() ? CuffKind.HANDS : CuffKind.LEGS;
             returned = new ItemStack(RestraintItems.cuff(kind, state.cuff(kind).orElseThrow().tier()));
             updated = state.withCuff(kind, Optional.empty());
-            // 开锁取铐：铁活门掀开的声音，和上铐那一声成对。
-            sound = SoundEvents.IRON_TRAPDOOR_OPEN;
+            // 开锁取铐，和上铐那一声成对。
+            sound = MeridianSounds.get("restraint.shackle.open");
         }
         Restraints.put(mob, updated);
         if (!player.getInventory().add(returned)) {
@@ -161,7 +162,8 @@ public final class Tethers {
     static void dropChain(LivingEntity mob) {
         clearHome(mob);
         if (mob.level() instanceof ServerLevel level) {
-            level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.CHAIN_FALL, SoundSource.NEUTRAL,
+            level.playSound(null, mob.getX(), mob.getY(), mob.getZ(),
+                    MeridianSounds.get("restraint.chain.drop"), SoundSource.NEUTRAL,
                     SOUND_VOLUME, SOUND_PITCH);
             mob.spawnAtLocation(level, new ItemStack(Items.IRON_CHAIN));
         }

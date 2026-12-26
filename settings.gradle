@@ -11,6 +11,8 @@ apply from: new File(rootDir.parentFile, 'Kizuna-Meridian-Mod-Framework/scripts/
 
 rootProject.name = 'kizuna-meridian-restraint'
 
+// 通用音效库：声音事件按坐标引用。
+kizunaWorkspace.includeSource('sounds', ['': 'dev.kizuna.meridian.sounds:kizuna-meridian-sounds'])
 // 读身体能力（组织爆发功率）走框架的核心规则。local.meridian 是框架的本地替换键。
 kizunaWorkspace.includeSource('framework', [server: 'local.meridian:server', client: 'local.meridian:client'])
 // 读已提交身体、提交挣扎做功都经伤害附属找到的健康宿主。

@@ -1,10 +1,10 @@
 package dev.kizuna.meridian.restraint;
 
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -20,7 +20,7 @@ import java.util.function.Consumer;
 /** 一副手铐或脚铐。对着生物或别的玩家用：铐得上就扣一件、挂上状态；铐不上在动作栏说为什么。 */
 public final class CuffItem extends Item {
     private static final float SOUND_VOLUME = 1.0F;
-    private static final float SOUND_PITCH = 0.8F;
+    private static final float SOUND_PITCH = 1.0F;
     private final CuffKind kind;
     private final String tierId;
 
@@ -56,8 +56,8 @@ public final class CuffItem extends Item {
         }
         Restraints.cuff(mob, kind, RestraintMod.config().tier(tierId));
         stack.consume(1, player);
-        // 铐圈合上：铁活门落下那一声咔嗒。
-        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE,
+        // 铐圈合上那一声咔嗒。
+        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), MeridianSounds.get("restraint.shackle.close"),
                 SoundSource.NEUTRAL, SOUND_VOLUME, SOUND_PITCH);
         if (player instanceof ServerPlayer applier) {
             RestraintAnimations.applied(applier);

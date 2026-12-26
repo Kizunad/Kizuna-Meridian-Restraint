@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.restraint;
 
+import dev.kizuna.meridian.protocol.BodyProtobuf;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -21,8 +22,9 @@ public final class StruggleGameTest {
     private static final int HOPELESS_TRIES = 12;
     private static final int MAX_EXHAUSTED = 20;
     private static final String ARM_TISSUE = "right_biceps_brachii";
-    private static final double MORTAL_ARMS = 1300;
-    private static final double MORTAL_LEGS = 3100;
+    /** 人体定义里没练过的双臂、双腿爆发合计（瓦）。 */
+    private static final double UNTRAINED_ARMS = 1300;
+    private static final double UNTRAINED_LEGS = 3100;
     private static final double WATT_EPSILON = 1.0e-6;
 
     @GameTest
@@ -152,8 +154,9 @@ public final class StruggleGameTest {
 
     @GameTest
     public void tierTableFromLiveBodies(GameTestHelper test) {
-        // 凡人、游炁、真炁的掠夺者（手臂有训练成长）和行商（腿有训练成长），读实际身体的双臂、双腿爆发，
-        // 和两档铐比，打印交付里那张表。凡人没有成长，爆发正好是人体定义的合计。
+        // 凡人、游炁、真炁的掠夺者（开脉的手臂有训练成长）和行商（三档的腿都有，走惯了路），读实际身体的双臂、
+        // 双腿爆发，和两档铐比，打印交付里那张表。训练成长也放大爆发（年少习武起）：每块肌肉应是
+        // 基础爆发 × (1 + 成长 × 爆发成长上限 / 成长上限)，成长从身体上读，不写死各境界的数。
         var lines = new java.util.ArrayList<String>();
         int column = 0;
         for (var type : java.util.List.of(net.minecraft.world.entity.EntityTypes.PILLAGER,
@@ -162,10 +165,8 @@ public final class StruggleGameTest {
                 var mob = RestraintFixtures.prisoner(test, new BlockPos(column++, 1, 2), type, tier);
                 double arms = Struggles.peakWatts(mob, CuffKind.HANDS).orElseThrow();
                 double legs = Struggles.peakWatts(mob, CuffKind.LEGS).orElseThrow();
-                if (tier.equals("mortal")) {
-                    test.assertTrue(Math.abs(arms - MORTAL_ARMS) < WATT_EPSILON, "凡人双臂爆发不是 1300 W：" + arms);
-                    test.assertTrue(Math.abs(legs - MORTAL_LEGS) < WATT_EPSILON, "凡人双腿爆发不是 3100 W：" + legs);
-                }
+                assertBurst(test, mob, CuffKind.HANDS, UNTRAINED_ARMS, arms);
+                assertBurst(test, mob, CuffKind.LEGS, UNTRAINED_LEGS, legs);
                 var chain = RestraintMod.config().tier(CuffTier.CHAIN);
                 var reinforced = RestraintMod.config().tier(CuffTier.REINFORCED);
                 lines.add(String.format(java.util.Locale.ROOT,
@@ -179,6 +180,31 @@ public final class StruggleGameTest {
         lines.forEach(System.out::println);
         System.out.println("RESTRAINT_TEST_OK tier_table_from_live_bodies");
         test.succeed();
+    }
+
+    private static void assertBurst(GameTestHelper test, Mob mob, CuffKind kind, double untrained, double actual) {
+        // 刚出生的身体没伤没累，也没有功法加成，爆发只差训练成长这一项。
+        var body = BodyProtobuf.fromMessage(committed(mob));
+        double base = 0;
+        double expected = 0;
+        for (var tissue : body.structure().tissues()) {
+            if (tissue.tags().stream().noneMatch(tag -> tag.value().equals(kind.muscleTag()))) {
+                continue;
+            }
+            double growth = body.tissueStates().stream().filter(state -> state.id().equals(tissue.id()))
+                    .findFirst().orElseThrow().trainingGrowth();
+            double raise = 0;
+            if (growth > 0) {
+                raise = growth * tissue.training().burstMaximumGrowth() / tissue.training().maximumGrowth();
+            }
+            base += tissue.capacity().burstWatts();
+            expected += tissue.capacity().burstWatts() * (1 + raise);
+        }
+        String who = net.minecraft.world.entity.EntityType.getKey(mob.getType()).getPath() + " " + kind;
+        test.assertTrue(Math.abs(base - untrained) < WATT_EPSILON,
+                who + " 没练过的爆发不是 " + untrained + " W：" + base);
+        test.assertTrue(Math.abs(actual - expected) < WATT_EPSILON,
+                who + " 爆发没按训练成长算，应当是 " + expected + " W：" + actual);
     }
 
     private static BodySnapshot committed(Mob mob) {

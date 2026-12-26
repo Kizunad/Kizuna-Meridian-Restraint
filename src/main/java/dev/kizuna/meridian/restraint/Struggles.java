@@ -16,12 +16,12 @@ import dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.RequestEnvelope;
 import dev.kizuna.meridian.server.BodyActivityHost;
 import dev.kizuna.meridian.server.BodyHealthHost;
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -48,7 +48,7 @@ import java.util.function.Function;
  *     <li>拿不算疲劳的爆发和铐的上限比：低于上限挣不开；超出越多磨得越快；比值到 snap_ratio 当场崩断。</li>
  * </ol>
  * 挣扎算训练（用户 12-10 定）：身体有可信活动宿主的（类人、玩家），做功走活动入口并标成训练负荷，
- * 练的是肌肉耐力（Framework 的训练成长只抬耐力，不抬爆发）。每只每个游戏日记成训练的秒数有上限
+ * 练的是肌肉的训练成长（耐力和爆发一起长）。每只每个游戏日记成训练的秒数有上限
  * （daily_training_seconds），超了照样挣、照样磨铐，只是不再记训练，免得铐着自家生物刷成长。
  * 没有活动宿主的身体（骷髅、傀儡等）走健康宿主的做功入口，只耗体力、不练。这笔账只记在内存里，服务器重启清零。
  */
@@ -63,7 +63,7 @@ public final class Struggles {
     private static final double WEAR_EPSILON = 1.0e-9;
     private static final float STRUGGLE_VOLUME = 0.6F;
     private static final float BREAK_VOLUME = 1.0F;
-    private static final float BREAK_PITCH = 0.7F;
+    private static final float BREAK_PITCH = 1.0F;
     private static final float JITTER_DEGREES = 12;
     private static final int BREAK_PARTICLES = 16;
     private static final int STRUGGLE_PARTICLES = 3;
@@ -442,7 +442,8 @@ public final class Struggles {
         }
         float jitter = (mob.getRandom().nextFloat() * 2 - 1) * JITTER_DEGREES;
         mob.setYBodyRot(mob.yBodyRot + jitter);
-        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.CHAIN_HIT, SoundSource.NEUTRAL,
+        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(),
+                MeridianSounds.get("restraint.chain.rattle"), SoundSource.NEUTRAL,
                 STRUGGLE_VOLUME, 1.0F + mob.getRandom().nextFloat() * 0.2F);
         double height = state.hands().isPresent() ? TORSO_HEIGHT : FEET_HEIGHT;
         level.sendParticles(ParticleTypes.CRIT, mob.getX(), mob.getY() + mob.getBbHeight() * height, mob.getZ(),
@@ -453,7 +454,8 @@ public final class Struggles {
         if (!(mob.level() instanceof ServerLevel level)) {
             return;
         }
-        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.CHAIN_BREAK, SoundSource.NEUTRAL,
+        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(),
+                MeridianSounds.get("restraint.chain.snap"), SoundSource.NEUTRAL,
                 BREAK_VOLUME, BREAK_PITCH);
         var chain = new ItemParticleOption(ParticleTypes.ITEM, Items.IRON_CHAIN);
         for (CuffKind kind : broken) {

@@ -24,7 +24,8 @@
     "meridian_technique": "*",
     "meridian_human_host": "*",
     "kizuna_players_animation": "*",
-    "kizuna_players_animation_mobs": "*"
+    "kizuna_players_animation_mobs": "*",
+    "meridian_sounds": "*"
   },
   "mixins": [
     "meridian_restraint.mixins.json"
